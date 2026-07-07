@@ -2,13 +2,11 @@ import { useState, useEffect, useMemo, useCallback } from "react";
 import { BarChart, Bar, XAxis, YAxis, Tooltip, ResponsiveContainer, Cell, PieChart, Pie } from "recharts";
 
 // ── Financial Year Config ──
-// FY runs Jul→Jun. FY 2026-27 = Jul 2026 to Jun 2027
-const FY_START = 6; // July (0-indexed)
+const FY_START = 6;
 const FY_MONTHS = Array.from({ length: 12 }, (_, i) => {
   const m = (FY_START + i) % 12;
   return ["Jan","Feb","Mar","Apr","May","Jun","Jul","Aug","Sep","Oct","Nov","Dec"][m];
 });
-// FY_MONTHS = ["Jul","Aug","Sep","Oct","Nov","Dec","Jan","Feb","Mar","Apr","May","Jun"]
 
 const fyMonthToCalendar = (fyIndex, fyStartYear) => ({
   month: (FY_START + fyIndex) % 12,
@@ -22,60 +20,57 @@ const calendarToFyIndex = (calMonth, calYear, fyStartYear) => {
 
 const getCurrentFY = () => {
   const now = new Date();
-  const m = now.getMonth(), y = now.getFullYear();
-  return m >= FY_START ? y : y - 1;
+  return now.getMonth() >= FY_START ? now.getFullYear() : now.getFullYear() - 1;
 };
 
-// ── Budget Items ──
-const RAW = [
-  ["Cook & Maid","🏠 Housing",14000,"E"],
-  ["Rent","🏠 Housing",43000,"E"],
-  ["HDFC 2.3lkhs FEB'28","💳 Loan EMIs",7574,"E"],
-  ["HDFC 23K EMI Jul'26","💳 Loan EMIs",2119,"E"],
-  ["HDFC EMI Jan'29 12lkhs","💳 Loan EMIs",40000,"E"],
-  ["HDFC EMI Mar'27 14.9L, Sep'29 7.51L","💳 Loan EMIs",54000,"E"],
-  ["ICICI EMI Oct'26","💳 Loan EMIs",3069,"E"],
-  ["Kotak EMI 3lkhs Jan'29","💳 Loan EMIs",10000,"E"],
-  ["Sony XM5 EMI Aug'26","💳 Loan EMIs",1183,"E"],
-  ["Tata Cap EMI Nov'27","💳 Loan EMIs",20100,"E"],
-  ["HDFC CC - 80k/2.61lks","💳 Credit Cards",4000,"E"],
-  ["HSBC CC 80k/1.87lks","💳 Credit Cards",4000,"E"],
-  ["ICICI 2 CC - 1.22lk/2.3lks","💳 Credit Cards",6000,"E"],
-  ["ICICI CC 0/50k","💳 Credit Cards",0,"E"],
-  ["Kotak CC - 0/1.88lkhs","💳 Credit Cards",0,"E"],
-  ["RBL CC - 0/3.16lkhs","💳 Credit Cards",0,"E"],
-  ["SBI CC 0/2.16lkhs","💳 Credit Cards",0,"E"],
-  ["Electricity","⚡ Utilities",2400,"E"],
-  ["Gas","⚡ Utilities",1000,"E"],
-  ["Internet","⚡ Utilities",1750,"E"],
-  ["Water","⚡ Utilities",550,"E"],
-  ["LTI Premium","🏥 Health",944,"E"],
-  ["Medicine","🏥 Health",5500,"E"],
-  ["Misc. Medicine","🏥 Health",2000,"E"],
-  ["Fuel","🚗 Transport",3000,"E"],
-  ["Hosp Cab","🚗 Transport",1000,"E"],
-  ["Chicken","🛒 Groceries & Food",4000,"E"],
-  ["Curd","🛒 Groceries & Food",2100,"E"],
-  ["Dhara Oil","🛒 Groceries & Food",1000,"E"],
-  ["Dry Fruits","🛒 Groceries & Food",1500,"N"],
-  ["Fish/Mutton","🛒 Groceries & Food",3000,"E"],
-  ["Fruits","🛒 Groceries & Food",4000,"E"],
-  ["Ghee","🛒 Groceries & Food",1000,"E"],
-  ["Milk","🛒 Groceries & Food",2000,"E"],
-  ["Monthly Grocery","🛒 Groceries & Food",6000,"E"],
-  ["Peanut Butter","🛒 Groceries & Food",400,"N"],
-  ["Snacks","🛒 Groceries & Food",2000,"E"],
-  ["Tender Coconut","🛒 Groceries & Food",2100,"E"],
-  ["Tissues","🛒 Groceries & Food",500,"N"],
-  ["Vegetables","🛒 Groceries & Food",8000,"E"],
-  ["Dad","🏡 Home & Personal",15000,"E"],
-  ["Miscellaneous","🏡 Home & Personal",5000,"N"],
-  ["Outings","🏡 Home & Personal",5000,"N"],
-  ["Pocket Money","💰 Savings & Others",10000,"N"],
-];
-
-const ITEMS = RAW.map(([name, category, monthlyBudget, p], i) => ({
-  id: i, name, category, monthlyBudget, priority: p === "E" ? "Essential" : "Nice-to-have"
+// ── Default Budget Items ──
+const DEFAULT_ITEMS = [
+  ["Cook & Maid","🏠 Housing",14000],
+  ["Rent","🏠 Housing",43000],
+  ["HDFC 2.3lkhs FEB'28","💳 Loan EMIs",7574],
+  ["HDFC 23K EMI Jul'26","💳 Loan EMIs",2119],
+  ["HDFC EMI Jan'29 12lkhs","💳 Loan EMIs",40000],
+  ["HDFC EMI Mar'27 14.9L, Sep'29 7.51L","💳 Loan EMIs",54000],
+  ["ICICI EMI Oct'26","💳 Loan EMIs",3069],
+  ["Kotak EMI 3lkhs Jan'29","💳 Loan EMIs",10000],
+  ["Sony XM5 EMI Aug'26","💳 Loan EMIs",1183],
+  ["Tata Cap EMI Nov'27","💳 Loan EMIs",20100],
+  ["HDFC CC - 80k/2.61lks","💳 Credit Cards",4000],
+  ["HSBC CC 80k/1.87lks","💳 Credit Cards",4000],
+  ["ICICI 2 CC - 1.22lk/2.3lks","💳 Credit Cards",6000],
+  ["ICICI CC 0/50k","💳 Credit Cards",0],
+  ["Kotak CC - 0/1.88lkhs","💳 Credit Cards",0],
+  ["RBL CC - 0/3.16lkhs","💳 Credit Cards",0],
+  ["SBI CC 0/2.16lkhs","💳 Credit Cards",0],
+  ["Electricity","⚡ Utilities",2400],
+  ["Gas","⚡ Utilities",1000],
+  ["Internet","⚡ Utilities",1750],
+  ["Water","⚡ Utilities",550],
+  ["LTI Premium","🏥 Health",944],
+  ["Medicine","🏥 Health",5500],
+  ["Misc. Medicine","🏥 Health",2000],
+  ["Fuel","🚗 Transport",3000],
+  ["Hosp Cab","🚗 Transport",1000],
+  ["Chicken","🛒 Groceries & Food",4000],
+  ["Curd","🛒 Groceries & Food",2100],
+  ["Dhara Oil","🛒 Groceries & Food",1000],
+  ["Dry Fruits","🛒 Groceries & Food",1500],
+  ["Fish/Mutton","🛒 Groceries & Food",3000],
+  ["Fruits","🛒 Groceries & Food",4000],
+  ["Ghee","🛒 Groceries & Food",1000],
+  ["Milk","🛒 Groceries & Food",2000],
+  ["Monthly Grocery","🛒 Groceries & Food",6000],
+  ["Peanut Butter","🛒 Groceries & Food",400],
+  ["Snacks","🛒 Groceries & Food",2000],
+  ["Tender Coconut","🛒 Groceries & Food",2100],
+  ["Tissues","🛒 Groceries & Food",500],
+  ["Vegetables","🛒 Groceries & Food",8000],
+  ["Dad","🏡 Home & Personal",15000],
+  ["Miscellaneous","🏡 Home & Personal",5000],
+  ["Outings","🏡 Home & Personal",5000],
+  ["Pocket Money","💰 Savings & Others",10000],
+].map(([name, category, monthlyBudget], i) => ({
+  id: i, name, category, monthlyBudget
 }));
 
 const CATEGORIES = [
@@ -89,62 +84,73 @@ const CAT_COLORS = {
   "🛒 Groceries & Food": "#14b8a6", "🏡 Home & Personal": "#ec4899", "💰 Savings & Others": "#6366f1",
 };
 
-// ── Seed Data (Jul 2026 onward) ──
-const SEED = [];
-
 const fmt = (n) => "₹" + Math.abs(n).toLocaleString("en-IN");
 const fmtSign = (n) => (n < 0 ? "−" : "+") + fmt(n);
+const inputCls = "w-full bg-slate-700 border border-slate-600 rounded px-2 py-1 text-xs text-slate-200 outline-none focus:ring-1 focus:ring-indigo-500";
 
 export default function ExpenseTracker() {
   const [tab, setTab] = useState("dashboard");
+  const [items, setItems] = useState([]);
   const [txns, setTxns] = useState([]);
   const [loading, setLoading] = useState(true);
   const [activeFY, setActiveFY] = useState(getCurrentFY());
-  const [selFyMonth, setSelFyMonth] = useState(0); // FY month index (0 = Jul)
+  const [selFyMonth, setSelFyMonth] = useState(0);
   const [formDate, setFormDate] = useState(new Date().toISOString().split("T")[0]);
   const [formItem, setFormItem] = useState("");
   const [formAmt, setFormAmt] = useState("");
+  const [formNotes, setFormNotes] = useState("");
   const [toast, setToast] = useState("");
   const [txnFilter, setTxnFilter] = useState("all");
   const [confirmDel, setConfirmDel] = useState(null);
+  // Budget editing
+  const [editingId, setEditingId] = useState(null);
+  const [editName, setEditName] = useState("");
+  const [editBudget, setEditBudget] = useState("");
+  const [editCategory, setEditCategory] = useState("");
+  // Add new item
+  const [showAddItem, setShowAddItem] = useState(false);
+  const [newItemName, setNewItemName] = useState("");
+  const [newItemCat, setNewItemCat] = useState(CATEGORIES[0]);
+  const [newItemBgt, setNewItemBgt] = useState("");
 
-  // Set selFyMonth to current month within FY on load
   useEffect(() => {
     const now = new Date();
     const fi = calendarToFyIndex(now.getMonth(), now.getFullYear(), getCurrentFY());
     if (fi >= 0) setSelFyMonth(fi);
   }, []);
 
+  // Load items and transactions from localStorage
   useEffect(() => {
-    (async () => {
-      try {
-        const r = await window.storage.get("et:transactions:v4");
-        setTxns(JSON.parse(r.value));
-      } catch {
-        setTxns(SEED);
-        try { await window.storage.set("et:transactions:v4", JSON.stringify(SEED)); } catch {}
-      }
-      setLoading(false);
-    })();
+    try {
+      const rawItems = localStorage.getItem("et:items:v1");
+      setItems(rawItems ? JSON.parse(rawItems) : DEFAULT_ITEMS);
+    } catch { setItems(DEFAULT_ITEMS); }
+    try {
+      const rawTxns = localStorage.getItem("et:transactions:v5");
+      setTxns(rawTxns ? JSON.parse(rawTxns) : []);
+    } catch { setTxns([]); }
+    setLoading(false);
   }, []);
 
-  const save = useCallback(async (newTxns) => {
+  const saveItems = useCallback((newItems) => {
+    setItems(newItems);
+    try { localStorage.setItem("et:items:v1", JSON.stringify(newItems)); } catch {}
+  }, []);
+
+  const saveTxns = useCallback((newTxns) => {
     setTxns(newTxns);
-    try { await window.storage.set("et:transactions:v4", JSON.stringify(newTxns)); } catch {}
+    try { localStorage.setItem("et:transactions:v5", JSON.stringify(newTxns)); } catch {}
   }, []);
 
-  // Available FYs (from transactions + current)
   const availableFYs = useMemo(() => {
     const fys = new Set([getCurrentFY()]);
     txns.forEach(t => {
       const d = new Date(t.date);
-      const fy = d.getMonth() >= FY_START ? d.getFullYear() : d.getFullYear() - 1;
-      fys.add(fy);
+      fys.add(d.getMonth() >= FY_START ? d.getFullYear() : d.getFullYear() - 1);
     });
     return [...fys].sort();
   }, [txns]);
 
-  // Actuals indexed by FY month index (0-11) for the active FY
   const fyActuals = useMemo(() => {
     const result = Array.from({ length: 12 }, () => ({}));
     txns.forEach(t => {
@@ -157,19 +163,19 @@ export default function ExpenseTracker() {
   }, [txns, activeFY]);
 
   const catFyActual = useCallback((cat, fi) => {
-    return ITEMS.filter(it => it.category === cat)
+    return items.filter(it => it.category === cat)
       .reduce((s, it) => s + (fyActuals[fi]?.[it.id] || 0), 0);
-  }, [fyActuals]);
+  }, [fyActuals, items]);
 
   const catBudget = useMemo(() => {
     const r = {};
     CATEGORIES.forEach(c => {
-      r[c] = ITEMS.filter(it => it.category === c).reduce((s, it) => s + it.monthlyBudget, 0);
+      r[c] = items.filter(it => it.category === c).reduce((s, it) => s + it.monthlyBudget, 0);
     });
     return r;
-  }, []);
+  }, [items]);
 
-  const totalMonthlyBudget = ITEMS.reduce((s, it) => s + it.monthlyBudget, 0);
+  const totalMonthlyBudget = useMemo(() => items.reduce((s, it) => s + it.monthlyBudget, 0), [items]);
   const totalAnnualBudget = totalMonthlyBudget * 12;
 
   const selMonthSpent = useMemo(() =>
@@ -182,31 +188,72 @@ export default function ExpenseTracker() {
 
   const showToast = (msg) => { setToast(msg); setTimeout(() => setToast(""), 2500); };
 
+  // ── Expense CRUD ──
   const addExpense = async () => {
     if (!formDate || formItem === "" || !formAmt || Number(formAmt) <= 0) {
       showToast("⚠ Please fill all fields with valid values"); return;
     }
     const newTxn = {
       id: `txn-${Date.now()}-${Math.random().toString(36).slice(2, 6)}`,
-      date: formDate, itemId: Number(formItem), amount: Number(formAmt)
+      date: formDate, itemId: Number(formItem), amount: Number(formAmt),
+      notes: formNotes.trim() || ""
     };
-    await save([...txns, newTxn]);
-    setFormItem(""); setFormAmt("");
+    await saveTxns([...txns, newTxn]);
+    setFormItem(""); setFormAmt(""); setFormNotes("");
     showToast("✓ Expense added successfully!");
   };
 
   const deleteExpense = async (id) => {
-    await save(txns.filter(t => t.id !== id));
+    await saveTxns(txns.filter(t => t.id !== id));
     setConfirmDel(null);
     showToast("Expense deleted");
   };
 
   const resetData = async () => {
-    await save(SEED);
+    await saveTxns([]);
     showToast("All expenses cleared");
   };
 
-  // Selected calendar month/year for display
+  // ── Budget Item Editing ──
+  const startEdit = (item) => {
+    setEditingId(item.id);
+    setEditName(item.name);
+    setEditBudget(item.monthlyBudget.toString());
+    setEditCategory(item.category);
+  };
+
+  const saveEdit = () => {
+    if (!editName.trim()) { showToast("⚠ Item name can't be empty"); return; }
+    const updated = items.map(it =>
+      it.id === editingId ? { ...it, name: editName.trim(), monthlyBudget: Number(editBudget) || 0, category: editCategory } : it
+    );
+    saveItems(updated);
+    setEditingId(null);
+    showToast("✓ Budget item updated");
+  };
+
+  const cancelEdit = () => setEditingId(null);
+
+  const addNewItem = () => {
+    if (!newItemName.trim()) { showToast("⚠ Enter item name"); return; }
+    const maxId = items.reduce((max, it) => Math.max(max, it.id), 0);
+    const newItem = {
+      id: maxId + 1,
+      name: newItemName.trim(),
+      category: newItemCat,
+      monthlyBudget: Number(newItemBgt) || 0
+    };
+    saveItems([...items, newItem]);
+    setNewItemName(""); setNewItemBgt(""); setShowAddItem(false);
+    showToast("✓ New budget item added");
+  };
+
+  const deleteItem = (id) => {
+    saveItems(items.filter(it => it.id !== id));
+    showToast("Budget item removed");
+  };
+
+  // ── Display helpers ──
   const selCal = fyMonthToCalendar(selFyMonth, activeFY);
   const selMonthLabel = `${FY_MONTHS[selFyMonth]} ${selCal.year}`;
   const fyLabel = `FY ${activeFY}–${(activeFY + 1).toString().slice(-2)}`;
@@ -221,7 +268,7 @@ export default function ExpenseTracker() {
   );
 
   const allItemsGrouped = CATEGORIES.map(cat => ({
-    cat, items: ITEMS.filter(it => it.category === cat)
+    cat, items: items.filter(it => it.category === cat)
   }));
 
   const filteredTxns = [...txns]
@@ -230,8 +277,7 @@ export default function ExpenseTracker() {
       const fy = d.getMonth() >= FY_START ? d.getFullYear() : d.getFullYear() - 1;
       if (fy !== activeFY) return false;
       if (txnFilter === "all") return true;
-      const fi = calendarToFyIndex(d.getMonth(), d.getFullYear(), activeFY);
-      return fi === Number(txnFilter);
+      return calendarToFyIndex(d.getMonth(), d.getFullYear(), activeFY) === Number(txnFilter);
     })
     .sort((a, b) => new Date(b.date) - new Date(a.date));
 
@@ -305,7 +351,6 @@ export default function ExpenseTracker() {
               <span className="text-xs text-slate-600 ml-1">{fyLabel}</span>
             </div>
 
-            {/* Summary Cards */}
             <div className="grid grid-cols-2 lg:grid-cols-5 gap-3">
               {[
                 ["Monthly Budget", fmt(totalMonthlyBudget), "bg-indigo-500/10 border-indigo-500/20", "text-indigo-400"],
@@ -323,7 +368,6 @@ export default function ExpenseTracker() {
               ))}
             </div>
 
-            {/* Category Breakdown + Pie */}
             <div className="grid lg:grid-cols-3 gap-5">
               <div className="lg:col-span-2 bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
                 <div className="px-4 py-3 border-b border-slate-800">
@@ -390,8 +434,7 @@ export default function ExpenseTracker() {
                 {pieData.length > 0 ? (
                   <ResponsiveContainer width="100%" height={220}>
                     <PieChart>
-                      <Pie data={pieData} dataKey="value" cx="50%" cy="50%" innerRadius={50} outerRadius={80}
-                        paddingAngle={3} stroke="none">
+                      <Pie data={pieData} dataKey="value" cx="50%" cy="50%" innerRadius={50} outerRadius={80} paddingAngle={3} stroke="none">
                         {pieData.map((d, i) => <Cell key={i} fill={d.color} />)}
                       </Pie>
                       <Tooltip formatter={(v) => fmt(v)} contentStyle={{ background: "#1e293b", border: "1px solid #334155", borderRadius: 8, fontSize: 12 }}
@@ -413,7 +456,7 @@ export default function ExpenseTracker() {
               </div>
             </div>
 
-            {/* FY Year-to-Date Summary */}
+            {/* YTD Summary */}
             <div className="bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
               <div className="px-4 py-3 border-b border-slate-800">
                 <h2 className="text-sm font-semibold text-slate-300">{fyLabel} — Year-to-Date Summary</h2>
@@ -434,18 +477,15 @@ export default function ExpenseTracker() {
                     {CATEGORIES.map(cat => {
                       const annBgt = catBudget[cat] * 12;
                       const fyTotal = Array.from({ length: 12 }, (_, fi) => catFyActual(cat, fi)).reduce((a, b) => a + b, 0);
-                      const vs = fyTotal - annBgt;
-                      const pct = annBgt > 0 ? (fyTotal / annBgt * 100) : 0;
-                      const now = new Date();
-                      const currentFi = calendarToFyIndex(now.getMonth(), now.getFullYear(), activeFY);
+                      const vs = fyTotal - annBgt, pct = annBgt > 0 ? (fyTotal / annBgt * 100) : 0;
+                      const currentFi = calendarToFyIndex(new Date().getMonth(), new Date().getFullYear(), activeFY);
                       const monthsElapsed = currentFi >= 0 ? currentFi + 1 : 12;
                       const expectedPct = monthsElapsed / 12 * 100;
                       const status = fyTotal === 0 ? "No data" : pct <= expectedPct * 1.1 ? "✅ On track" : "⚠️ Watch";
                       return (
                         <tr key={cat} className="border-b border-slate-800/30 hover:bg-slate-800/30">
                           <td className="px-4 py-2.5 font-medium">
-                            <span className="inline-block w-2 h-2 rounded-full mr-2" style={{ backgroundColor: CAT_COLORS[cat] }} />
-                            {cat}
+                            <span className="inline-block w-2 h-2 rounded-full mr-2" style={{ backgroundColor: CAT_COLORS[cat] }} />{cat}
                           </td>
                           <td className="text-right px-3 py-2.5 text-slate-400">{fmt(annBgt)}</td>
                           <td className="text-right px-3 py-2.5 font-semibold text-slate-200">{fmt(fyTotal)}</td>
@@ -460,7 +500,7 @@ export default function ExpenseTracker() {
               </div>
             </div>
 
-            {/* Monthly Overview Chart */}
+            {/* Monthly Chart */}
             <div className="bg-slate-900/50 rounded-xl border border-slate-800 p-4">
               <h2 className="text-sm font-semibold text-slate-300 mb-4">{fyLabel} Monthly Overview</h2>
               <ResponsiveContainer width="100%" height={260}>
@@ -492,15 +532,54 @@ export default function ExpenseTracker() {
           <div className="space-y-5">
             <div className="flex items-center justify-between flex-wrap gap-2">
               <h2 className="text-sm font-semibold text-slate-300">Budget vs Actual — {fyLabel}</h2>
-              <p className="text-[10px] text-slate-600">Columns = actual spend per month · Negative = under budget (good)</p>
+              <div className="flex gap-2">
+                <button onClick={() => setShowAddItem(!showAddItem)}
+                  className="bg-indigo-600 hover:bg-indigo-500 text-white text-[11px] font-medium px-3 py-1.5 rounded-lg transition-all">
+                  {showAddItem ? "Cancel" : "+ Add Item"}
+                </button>
+                <p className="text-[10px] text-slate-600 flex items-center">Click ✎ to edit any row</p>
+              </div>
             </div>
 
+            {/* Add New Item Form */}
+            {showAddItem && (
+              <div className="bg-slate-900/50 rounded-xl border border-indigo-500/20 p-4">
+                <h3 className="text-xs font-semibold text-indigo-300 mb-3">Add New Budget Item</h3>
+                <div className="grid sm:grid-cols-4 gap-3">
+                  <div className="sm:col-span-1">
+                    <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Item Name</label>
+                    <input value={newItemName} onChange={e => setNewItemName(e.target.value)} placeholder="e.g. Netflix"
+                      className={inputCls} />
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Category</label>
+                    <select value={newItemCat} onChange={e => setNewItemCat(e.target.value)} className={inputCls}>
+                      {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                    </select>
+                  </div>
+                  <div>
+                    <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Monthly Budget (₹)</label>
+                    <input type="number" value={newItemBgt} onChange={e => setNewItemBgt(e.target.value)} placeholder="0"
+                      className={inputCls} />
+                  </div>
+                  <div className="flex items-end">
+                    <button onClick={addNewItem}
+                      className="bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-medium px-4 py-1.5 rounded-lg transition-all w-full">
+                      Add Item
+                    </button>
+                  </div>
+                </div>
+              </div>
+            )}
+
+            {/* Line-Item Table with Edit */}
             <div className="bg-slate-900/50 rounded-xl border border-slate-800 overflow-hidden">
               <div className="overflow-x-auto">
                 <table className="w-full text-[11px]">
                   <thead>
                     <tr className="text-slate-500 uppercase tracking-wider border-b border-slate-800 text-[9px]">
-                      <th className="text-left px-3 py-2.5 font-semibold sticky left-0 bg-slate-900 z-10 min-w-[140px]">Expense Item</th>
+                      <th className="text-center px-1 py-2.5 font-semibold w-10"></th>
+                      <th className="text-left px-2 py-2.5 font-semibold sticky left-0 bg-slate-900 z-10 min-w-[140px]">Expense Item</th>
                       <th className="text-left px-2 py-2.5 font-semibold min-w-[100px]">Category</th>
                       <th className="text-right px-2 py-2.5 font-semibold">Mo. Bgt</th>
                       <th className="text-right px-2 py-2.5 font-semibold">Ann. Bgt</th>
@@ -513,21 +592,55 @@ export default function ExpenseTracker() {
                     </tr>
                   </thead>
                   <tbody>
-                    {ITEMS.map(item => {
+                    {items.map(item => {
+                      const isEditing = editingId === item.id;
                       const monthVals = FY_MONTHS.map((_, fi) => fyActuals[fi]?.[item.id] || 0);
                       const total = monthVals.reduce((a, b) => a + b, 0);
-                      const vs = total - item.monthlyBudget * 12;
+                      const bgt = isEditing ? (Number(editBudget) || 0) : item.monthlyBudget;
+                      const vs = total - bgt * 12;
                       return (
-                        <tr key={item.id} className="border-b border-slate-800/20 hover:bg-slate-800/20">
-                          <td className="px-3 py-1.5 font-medium text-slate-300 sticky left-0 bg-slate-950/80 backdrop-blur z-10 truncate max-w-[160px]" title={item.name}>
-                            {item.name}
+                        <tr key={item.id} className={`border-b border-slate-800/20 hover:bg-slate-800/20 ${isEditing ? "bg-indigo-900/10" : ""}`}>
+                          <td className="text-center px-1 py-1.5">
+                            {isEditing ? (
+                              <div className="flex flex-col gap-0.5">
+                                <button onClick={saveEdit} className="text-emerald-400 hover:text-emerald-300 text-[10px]" title="Save">✓</button>
+                                <button onClick={cancelEdit} className="text-slate-500 hover:text-slate-300 text-[10px]" title="Cancel">✕</button>
+                              </div>
+                            ) : (
+                              <div className="flex flex-col gap-0.5">
+                                <button onClick={() => startEdit(item)} className="text-slate-600 hover:text-indigo-400 text-[11px]" title="Edit">✎</button>
+                                <button onClick={() => deleteItem(item.id)} className="text-slate-700 hover:text-red-400 text-[10px]" title="Delete">×</button>
+                              </div>
+                            )}
+                          </td>
+                          <td className="px-2 py-1.5 sticky left-0 bg-slate-950/80 backdrop-blur z-10">
+                            {isEditing ? (
+                              <input value={editName} onChange={e => setEditName(e.target.value)} className={inputCls} autoFocus />
+                            ) : (
+                              <span className="font-medium text-slate-300 truncate block max-w-[160px]" title={item.name}>{item.name}</span>
+                            )}
                           </td>
                           <td className="px-2 py-1.5">
-                            <span className="inline-block w-1.5 h-1.5 rounded-full mr-1" style={{ backgroundColor: CAT_COLORS[item.category] }} />
-                            <span className="text-slate-500">{item.category.replace(/^[^\s]+\s/, "")}</span>
+                            {isEditing ? (
+                              <select value={editCategory} onChange={e => setEditCategory(e.target.value)} className={inputCls + " text-[10px]"}>
+                                {CATEGORIES.map(c => <option key={c} value={c}>{c}</option>)}
+                              </select>
+                            ) : (
+                              <>
+                                <span className="inline-block w-1.5 h-1.5 rounded-full mr-1" style={{ backgroundColor: CAT_COLORS[item.category] }} />
+                                <span className="text-slate-500">{item.category.replace(/^[^\s]+\s/, "")}</span>
+                              </>
+                            )}
                           </td>
-                          <td className="text-right px-2 py-1.5 text-slate-400">{fmt(item.monthlyBudget)}</td>
-                          <td className="text-right px-2 py-1.5 text-slate-400">{fmt(item.monthlyBudget * 12)}</td>
+                          <td className="text-right px-2 py-1.5">
+                            {isEditing ? (
+                              <input type="number" value={editBudget} onChange={e => setEditBudget(e.target.value)}
+                                className={inputCls + " text-right w-20"} />
+                            ) : (
+                              <span className="text-slate-400">{fmt(item.monthlyBudget)}</span>
+                            )}
+                          </td>
+                          <td className="text-right px-2 py-1.5 text-slate-400">{fmt(bgt * 12)}</td>
                           {monthVals.map((v, fi) => (
                             <td key={fi} className={`text-right px-2 py-1.5 ${v > 0 ? "text-indigo-300 font-medium" : "text-slate-700"}`}>
                               {v > 0 ? fmt(v) : "—"}
@@ -535,18 +648,19 @@ export default function ExpenseTracker() {
                           ))}
                           <td className="text-right px-2 py-1.5 text-slate-200 font-semibold">{total > 0 ? fmt(total) : "—"}</td>
                           <td className={`text-right px-3 py-1.5 font-semibold ${vs <= 0 ? "text-emerald-400" : "text-red-400"}`}>
-                            {item.monthlyBudget > 0 ? fmtSign(vs) : "—"}
+                            {bgt > 0 ? fmtSign(vs) : "—"}
                           </td>
                         </tr>
                       );
                     })}
                     <tr className="bg-slate-800/50 font-bold border-t-2 border-slate-700">
-                      <td className="px-3 py-2 sticky left-0 bg-slate-800/90 z-10">TOTAL</td>
+                      <td></td>
+                      <td className="px-2 py-2 sticky left-0 bg-slate-800/90 z-10">TOTAL</td>
                       <td></td>
                       <td className="text-right px-2 py-2 text-slate-300">{fmt(totalMonthlyBudget)}</td>
                       <td className="text-right px-2 py-2 text-slate-300">{fmt(totalAnnualBudget)}</td>
                       {FY_MONTHS.map((_, fi) => {
-                        const mTotal = ITEMS.reduce((s, it) => s + (fyActuals[fi]?.[it.id] || 0), 0);
+                        const mTotal = items.reduce((s, it) => s + (fyActuals[fi]?.[it.id] || 0), 0);
                         return <td key={fi} className="text-right px-2 py-2 text-indigo-300">{mTotal > 0 ? fmt(mTotal) : "—"}</td>;
                       })}
                       <td className="text-right px-2 py-2 text-white">{fmt(ytdActual)}</td>
@@ -589,8 +703,7 @@ export default function ExpenseTracker() {
                       return (
                         <tr key={cat} className="border-b border-slate-800/20 hover:bg-slate-800/20">
                           <td className="px-3 py-2 font-medium sticky left-0 bg-slate-950/80 backdrop-blur z-10">
-                            <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: CAT_COLORS[cat] }} />
-                            {cat}
+                            <span className="inline-block w-2 h-2 rounded-full mr-1.5" style={{ backgroundColor: CAT_COLORS[cat] }} />{cat}
                           </td>
                           <td className="text-right px-2 py-2 text-slate-400">{fmt(mb)}</td>
                           <td className="text-right px-2 py-2 text-slate-400">{fmt(ab)}</td>
@@ -618,7 +731,7 @@ export default function ExpenseTracker() {
                         {fmtSign(ytdActual - totalAnnualBudget)}
                       </td>
                       <td className="text-right px-3 py-2 text-slate-400">
-                        {(ytdActual / totalAnnualBudget * 100).toFixed(1)}%
+                        {totalAnnualBudget > 0 ? (ytdActual / totalAnnualBudget * 100).toFixed(1) : 0}%
                       </td>
                     </tr>
                   </tbody>
@@ -633,13 +746,13 @@ export default function ExpenseTracker() {
           <div className="space-y-5">
             <div className="bg-gradient-to-br from-indigo-900/30 to-slate-900/50 rounded-xl border border-indigo-500/20 p-5">
               <h2 className="text-sm font-semibold text-indigo-300 mb-4">Add New Expense</h2>
-              <div className="grid sm:grid-cols-4 gap-3">
+              <div className="grid sm:grid-cols-2 lg:grid-cols-5 gap-3">
                 <div>
                   <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Date</label>
                   <input type="date" value={formDate} onChange={e => setFormDate(e.target.value)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
                 </div>
-                <div className="sm:col-span-2">
+                <div className="lg:col-span-2">
                   <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Expense Item</label>
                   <select value={formItem} onChange={e => setFormItem(e.target.value)}
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none">
@@ -656,6 +769,11 @@ export default function ExpenseTracker() {
                 <div>
                   <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Amount (₹)</label>
                   <input type="number" value={formAmt} onChange={e => setFormAmt(e.target.value)} placeholder="0"
+                    className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
+                </div>
+                <div>
+                  <label className="block text-[10px] uppercase tracking-wider text-slate-500 font-semibold mb-1">Notes (optional)</label>
+                  <input type="text" value={formNotes} onChange={e => setFormNotes(e.target.value)} placeholder="e.g. Paid via UPI"
                     className="w-full bg-slate-800 border border-slate-700 rounded-lg px-3 py-2 text-sm text-slate-200 focus:ring-2 focus:ring-indigo-500 outline-none" />
                 </div>
               </div>
@@ -694,14 +812,15 @@ export default function ExpenseTracker() {
                       <th className="text-left px-3 py-2.5 font-semibold">Expense Item</th>
                       <th className="text-left px-3 py-2.5 font-semibold">Category</th>
                       <th className="text-right px-3 py-2.5 font-semibold">Amount</th>
+                      <th className="text-left px-3 py-2.5 font-semibold">Notes</th>
                       <th className="text-center px-3 py-2.5 font-semibold w-16"></th>
                     </tr>
                   </thead>
                   <tbody>
                     {filteredTxns.length === 0 ? (
-                      <tr><td colSpan={5} className="text-center py-8 text-slate-600">No transactions found for this period</td></tr>
+                      <tr><td colSpan={6} className="text-center py-8 text-slate-600">No transactions found for this period</td></tr>
                     ) : filteredTxns.map(t => {
-                      const item = ITEMS[t.itemId];
+                      const item = items.find(it => it.id === t.itemId);
                       return (
                         <tr key={t.id} className="border-b border-slate-800/20 hover:bg-slate-800/20">
                           <td className="px-4 py-2 text-slate-400">
@@ -715,6 +834,7 @@ export default function ExpenseTracker() {
                             </span>
                           </td>
                           <td className="text-right px-3 py-2 text-indigo-300 font-semibold">{fmt(t.amount)}</td>
+                          <td className="px-3 py-2 text-slate-500 max-w-[150px] truncate" title={t.notes || ""}>{t.notes || "—"}</td>
                           <td className="text-center px-3 py-2">
                             {confirmDel === t.id ? (
                               <div className="flex gap-1 justify-center">
@@ -741,7 +861,7 @@ export default function ExpenseTracker() {
 
       <div className="max-w-7xl mx-auto px-4 py-4 mt-4 border-t border-slate-800/50">
         <p className="text-[10px] text-slate-700 text-center">
-          Expense Tracker · {fyLabel} · Data persists across sessions · {txns.length} transactions stored
+          Expense Tracker · {fyLabel} · Data persists across sessions · {txns.length} transactions · {items.length} budget items
         </p>
       </div>
     </div>
